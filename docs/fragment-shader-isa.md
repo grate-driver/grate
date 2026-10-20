@@ -400,11 +400,11 @@ Some of the render targets have an additional special purpose, like depth/stenci
 | Render target | Usage             |
 |--------------:|:------------------|
 |             0 | Depth buffer      |
-|             1 | Color buffer      |
+|             1 | Color buffer 0    |
 |             2 | Stencil buffer    |
 |             3 | Coverage buffer ? |
 |             4 | Spill buffer      |
-|         5..12 | MRT n+1           |
+|         5..12 | Color buffer N+1  |
 
 ## PSEQ instruction word encoding
 
