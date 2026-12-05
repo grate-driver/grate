@@ -104,10 +104,10 @@ The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth 
 | 47..53 | destination register     |
 |     46 | write high subregister   |
 |     45 | write low subregister    |
-| 32..44 | operand rA               |
-| 19..31 | operand rB               |
-|  6..18 | operand rC               |
-|   0..5 | operand rD               |
+| 32..44 | operand A                |
+| 19..31 | operand B                |
+|  6..18 | operand C                |
+|   0..5 | operand D                |
 
 The modifiers are applied in this order:
 
@@ -133,12 +133,12 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 
 #### Opcodes:
 
-| opcode | Mnemonic | Meaning            | pseudo-code                |
-|-------:|:--------:|:-------------------|:---------------------------|
-|      0 |    MAD   | Multiply-Add       | rA * rB + rC * rD          |
-|      1 |    MIN   | Minimum            | min(rA * rB, rC * rD)      |
-|      2 |    MAX   | Maximum            | max(rA * rB, rC * rD)      |
-|      3 |    CMP   | Compare and select | (rA < 0) ? rB : (rC * rD)  |
+| opcode | Mnemonic | Meaning            | pseudo-code            |
+|-------:|:--------:|:-------------------|:-----------------------|
+|      0 |    MAD   | Multiply-Add       | A * B + C * D          |
+|      1 |    MIN   | Minimum            | min(A * B, C * D)      |
+|      2 |    MAX   | Maximum            | max(A * B, C * D)      |
+|      3 |    CMP   | Compare and select | (A < 0) ? B : (C * D)  |
 
 #### Scale result:
 
@@ -179,7 +179,7 @@ The returned fragment position X register value is accumulated by 8192.0, fragme
     pos.x = 8192 + frag.x
     pos.y = 8192 + (target_height - 1) - frag.y
 
-#### Operands (rA, rB, rC):
+#### Operands (A, B, C):
 
 |  Bits | Meaning               |
 |------:|:----------------------|
@@ -191,16 +191,18 @@ The returned fragment position X register value is accumulated by 8192.0, fragme
 |     1 | negate                |
 |     0 | scale by two          |
 
-#### Operand rD:
+#### Operand D:
 
-|   Bits | Meaning                      |
-|-------:|:-----------------------------|
-|      5 | rD selector (0 = rB, 1 = rC) |
-|      4 | sub-register selector        |
-|      3 | fixed10 minus one            |
-|      2 | enable rD (scale rC by rD)   |
-|      1 | absolute value               |
-|      0 | fixed10                      |
+|   Bits | Meaning                            |
+|-------:|:-----------------------------------|
+|      5 | register selector (0 = rB, 1 = rC) |
+|      4 | sub-register selector              |
+|      3 | fixed10 minus one                  |
+|      2 | enable                             |
+|      1 | absolute value                     |
+|      0 | fixed10                            |
+
+Operand D doesn't have a full register selector. Instead, it reuses the register selected for operand B or operand C. If D is disabled, the value 1.0 is used.
 
 #### Registers:
 
@@ -227,7 +229,7 @@ Patents:
 
 Patent: https://www.google.com/patents/US8521800
 
-When the "recv" bit is set, operand rC is overridden with the accumulation value.
+When the "recv" bit is set, operand C is overridden with the accumulation value.
 
 |       | recv            | send             |
 |-------|-----------------|------------------|
@@ -242,8 +244,8 @@ When bit "addition disable" is set, the Multiply-Add operation turns into two mu
 
 | write high subregister | write low subregister | destination low | destination high |
 |:----------------------:|:---------------------:|:---------------:|:----------------:|
-|            1           |           0           |      rC\*rD     |       rA\*rB     |
-|            0           |           1           |      rA\*rB     |       rC\*rD     |
+|            1           |           0           |       C\*D      |        A\*B      |
+|            0           |           1           |       A\*B      |        C\*D      |
 
 ## MFU instruction word encoding
 
@@ -261,20 +263,24 @@ The MFU unit can fetch and interpolate 4 component vectors per instruction and/o
 |  7..13 | var1     |
 |   0..6 | var0     |
 
-| opcode | Mnemonic | Meaning                      | pseudo-code         |
-|-------:|:--------:|:-----------------------------|:--------------------|
-|      0 |    NOP   | No operation                 |                     |
-|      1 |    RCP   | Reciprocal                   | rD = 1.0 / rA       | 
-|      2 |    RSQ   | Reciprocal square root       | rD = 1.0 / sqrt(rA) |
-|      3 |    LG2   | Logarithm base 2             | rD = log2(rA)       |
-|      4 |    EX2   | Exponent base 2, second step | rD = pow(2.0, rA)   |
-|      5 |   SQRT   | Square root                  | rD = sqrt(rA)       |
-|      6 |    SIN   | Sine, second step            | rD = sin(rA)        |
-|      7 |    COS   | Cosine, second step          | rD = cos(rA)        |
-|      8 |    FRC   | Fractional value             | rD = rA - floor(rA) |
-|      9 |  PREEX2  | Exponent base 2, first step  | rD = pow(2.0, rA)   |
-|     10 |  PRESIN  | Sine, first step             | rD = sin(rA)        |
-|     11 |  PRECOS  | Cosine, first step           | rD = cos(rA)        |
+| opcode | Mnemonic | Meaning                      | pseudo-code   |
+|-------:|:--------:|:-----------------------------|:--------------|
+|      0 |    NOP   | No operation                 |               |
+|      1 |    RCP   | Reciprocal                   | 1.0 / x       |
+|      2 |    RSQ   | Reciprocal square root       | 1.0 / sqrt(x) |
+|      3 |    LG2   | Logarithm base 2             | log2(x)       |
+|      4 |    EX2   | Exponent base 2, second step | pow(2.0, x)   |
+|      5 |   SQRT   | Square root                  | sqrt(x)       |
+|      6 |    SIN   | Sine, second step            | sin(x)        |
+|      7 |    COS   | Cosine, second step          | cos(x)        |
+|      8 |    FRC   | Fractional value             | x - floor(x)  |
+|      9 |  PREEX2  | Exponent base 2, first step  | pow(2.0, x)   |
+|     10 |  PRESIN  | Sine, first step             | sin(x)        |
+|     11 |  PRECOS  | Cosine, first step           | cos(x)        |
+
+In the pseudo-code above, x is the value read from the register named in the register field, and the result is written back to the same register.
+
+PREEX2, PRESIN and PRECOS each perform only part of the operation. The final result is available only after the corresponding EX2, SIN or COS instruction has finished. The result of the PRE variants is undocumented.
 
 #### var0..3:
 
