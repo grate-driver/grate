@@ -404,9 +404,14 @@ Data write instruction controls write of values contained in the row registers R
 |     10 | stencil write           |
 |   6..9 | ???                     |
 |   2..5 | render target index     |
-|      1 | ???                     |
-|      0 | enable                  |
+|   0..1 | opcode                  |
 
+| opcode | Mnemonic | Meaning                  |
+|-------:|:---------|:-------------------------|
+|      0 | NOP      | Do nothing               |
+|      1 | STORE    | render-target store      |
+|      2 | SPILL    | spill single registers   |
+|      3 | SPILLM   | spill multiple registers |
 
 | Class | Meaning |
 |------:|:--------|
