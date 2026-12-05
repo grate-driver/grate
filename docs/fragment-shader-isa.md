@@ -136,12 +136,12 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 
 #### Scale result:
 
-| Value |  Meaning |
-|------:|:---------|
-|   0   | No scale |
-|   1   |    x2    |
-|   2   |    x4    |
-|   3   |    / 2   |
+| Value | Factor |
+|------:|:-------|
+|     0 | 1      |
+|     1 | 2      |
+|     2 | 4      |
+|     3 | 0.5    |
 
 #### Condition code:
 
