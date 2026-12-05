@@ -38,29 +38,33 @@ The instruction schedule specifies the number of MFU instructions or ALU instruc
 
 There are two scheduling streams, one for ALU packets and one for MFU instructions. The ALU schedule has narrow and wide format; the wide format is used on GPU version 0x35. The MFU schedule uses the narrow format. The maximum count depends on the scheduling format (see encodings below).
 
-### Narrow SCHED encoding
+### Encoding
+
+#### SCHED (narrow)
 
 | Bits | Meaning |
 |-----:|:--------|
 | 2..7 | Address |
 | 0..1 | Count   |
 
-### Wide SCHED encoding
+#### WIDE_SCHED (wide)
 
 |   Bits | Meaning |
 |-------:|:--------|
-| 23..31 | Unknown |
-| 23..30 | ???     |
+| 29..31 | Unknown |
+| 23..28 | ???     |
 | 16..22 | Address |
 | 11..15 | ???     |
 |  8..10 | Count   |
 |   0..7 | ???     |
 
-Count is the number of entries to execute, where an entry is either an MFU instruction or an ALU instruction packet. If Count is 0, then the pipeline stage is NOP, however still takes 1 clock cycle.
+### Fields
 
-Address is the number of entries pushed before the first entry to execute, so unit[Address] ... unit[Address + Count - 1] will be executed, where unit stands for MFU or ALU. The driver schedules a single MFU instruction with a count of 1.
+`Count` is the number of entries to execute, where an entry is either an MFU instruction or an ALU instruction packet. If Count is 0, then the pipeline stage is NOP, however still takes 1 clock cycle.
 
-The Unknown field is always set for ALU SCHED on T35.
+`Address` is the number of entries pushed before the first entry to execute, so unit[Address] ... unit[Address + Count - 1] will be executed, where unit stands for MFU or ALU. The driver schedules a single MFU instruction with a count of 1.
+
+The `Unknown` field is always set to `0x7` for WIDE_SCHED.
 
 ## Registers
 
