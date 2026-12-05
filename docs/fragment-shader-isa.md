@@ -341,23 +341,29 @@ There is also dependency on the linker: it should perform the "magic" write to t
 
 ## TEX instruction word encoding
 
-The TEX instruction takes the texture coordinates and LOD bias from the first row of the pixel packet (i.e. R0-R3 registers) and writes the sampled data to that first row as well. 
+The TEX instruction takes the texture coordinates and LOD value from the first row of the pixel packet (i.e. R0-R3 registers) and writes the sampled data to that first row as well.
 
 |   Bits | Meaning                               |
 |-------:|:--------------------------------------|
-| 13..31 | ???                                   |
-|     12 | enable bias                           |
+| 14..31 | ???                                   |
+|     13 | explicit LOD                          |
+|     12 | enable LOD bias                       |
 |     11 | ???                                   |
 |     10 | enable                                |
 |   6..9 | ???                                   |
 |      5 | sampled data destination regs select  |
-|      4 | texcoords / lod regs select           |
+|      4 | texcoords / LOD regs select           |
 |   0..3 | sampler index                         |
 
+If LOD bias is enabled, the value from the LOD register is added to the computed LOD.
+
+If explicit LOD is enabled, the value from the LOD register overwrites the computed LOD instead.
+
+If both LOD bias and explicit LOD are enabled, LOD bias wins.
 
 #### Texture coordinates and LOD registers select:
 
-The texture coordinate components (S, T, R) and level-of-detail bias are loaded from the row registers as fp20's.
+The texture coordinate components (S, T, R) and LOD are loaded from the row registers as fp20's.
 
 |  Value | Meaning (S, T, R, LOD order) |
 |-------:|:-----------------------------|
