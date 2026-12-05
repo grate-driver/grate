@@ -385,7 +385,8 @@ Data write instruction controls write of values contained in the row registers R
 
 |   Bits | Meaning                 |
 |-------:|:------------------------|
-| 16..31 | ???                     |
+| 18..31 | ???                     |
+| 16..17 | render target class     |
 |     15 | source registers select |
 | 11..14 | ???                     |
 |     10 | stencil write           |
@@ -393,6 +394,15 @@ Data write instruction controls write of values contained in the row registers R
 |   2..5 | render target index     |
 |      1 | ???                     |
 |      0 | enable                  |
+
+
+| Class | Meaning |
+|------:|:--------|
+|     0 | ???     |
+|     1 | Depth   |
+|     2 | Other   |
+|     3 | ???     |
+
 
 #### Source registers select:
 
