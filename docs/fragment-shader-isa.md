@@ -226,11 +226,22 @@ Patents:
 |     75 | polygon face            |
 |     76 | kill (discard) fragment |
 
+
+#### ALU result registers
+
+`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of packets in an ALU group (1..4).
+
+Reading `aluN` returns slot N's result from the preceding packet in the same group. The first packet reads the last packet's result.
+
+When a group contains only one packet, each slot can read the other slots' results, but not its own.
+
+Do not rely on row-register writes to pass values between ALU packets in the same batch.
+
 #### Result accumulation:
 
 Patent: https://www.google.com/patents/US8521800
 
-When the "recv" bit is set, operand C is overridden with the accumulation value.
+When "recv" is set, a slot adds the preceding slot's result to its own result. Slot 0 receives from slot 3. When "send" is set, the slot also routes its result as shown below.
 
 |       | recv            | send             |
 |-------|-----------------|------------------|
@@ -238,6 +249,8 @@ When the "recv" bit is set, operand C is overridden with the accumulation value.
 | ALU1: | ALU1 += ALU0    | ALU0 += ALU1     |
 | ALU2: | ALU2 += ALU1    | ALU0 += ALU2     |
 | ALU3: | ALU3 += ALU2    | ALU2 += ALU3     |
+
+Both paths are packet-local; no value is transferred across packet boundaries.
 
 #### Addition disable
 
