@@ -312,8 +312,7 @@ The varying id corresponds to the TRAM component: var0 is TRAM.x, var1 is TRAM.y
 | Value | Meaning            |
 |------:|:-------------------|
 |     0 | ???                |
-|     1 | barycentric weight |
-|  2..3 | ???                |
+|  1..3 | barycentric weight |
 |     4 | row register 0     |
 |     5 | row register 1     |
 |     6 | row register 2     |
