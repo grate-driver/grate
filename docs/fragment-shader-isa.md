@@ -23,12 +23,11 @@ The different units seems to be synchronized by separate timing streams.
 
 ## Program sequencer
 
-Allows to execute large fragment shaders in multiple passes. This feature not used in practice, BLOB driver gives up on large shaders.
+PSEQ controls recirculation of pixel over the fragment shader pipeline. This allows a shader to be split into multiple chunks, uploaded and executed sequentially. Row/global registers and pixel state survive across chunks.
 
-Controls recirculation of pixel over the fragment shader pipeline.
-
-Patent: https://www.google.com/patents/US8411096<br>
-Patent: https://www.google.com/patents/US8659601
+Patents:
+- https://www.google.com/patents/US8411096
+- https://www.google.com/patents/US8659601
 
 ## Instructions scheduling
 
