@@ -338,6 +338,8 @@ The barycentric interpolation weights are the MUL's results written to the "bary
 
 	barycentric weight = barycentric coef * 1.0 / w
 
+Both interpolation weights (bar0 and bar1) must be set before the varying fetch.
+
 #### Fragment w component
 
 The w component is stored in the r4 and available to the first instruction of the scheduled MFU instructions sequence.
