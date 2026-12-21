@@ -326,8 +326,7 @@ The SFU result is evaluated first and is available to use by MUL's via "SFU resu
 |  Value | Meaning                 |
 |-------:|:------------------------|
 |   0..3 | row register 0..3       |
-|   4..7 | ??? (global registers?) |
-|   8..9 | ???                     |
+|   4..9 | ???                     |
 |     10 | SFU result              |
 |     11 | barycentric coef 0      |
 |     12 | barycentric coef 1      |
