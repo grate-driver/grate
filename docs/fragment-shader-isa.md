@@ -79,7 +79,7 @@ The FP20 format is similar to [IEEE 754 FP32](https://en.wikipedia.org/wiki/Sing
 | 13..18 | Exponent    |
 |  0..12 | Significand |
 
-This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32.
+This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The format has no infinities, NaNs, or denormals.
 
 ### FX10
 
@@ -138,6 +138,8 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 |      1 |    MIN   | Minimum            | min(A * B, C * D)      |
 |      2 |    MAX   | Maximum            | max(A * B, C * D)      |
 |      3 |    CMP   | Compare and select | (A < 0) ? B : (C * D)  |
+
+The results of the operations are truncated towards zero rather than rounding to the nearest number. MAD is non-fused: the multiplication result is truncated to FP20 before the addition.
 
 #### Scale result:
 
