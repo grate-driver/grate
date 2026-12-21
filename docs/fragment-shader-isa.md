@@ -410,7 +410,8 @@ Data write instruction controls write of values contained in the row registers R
 | 18..31 | ???                     |
 | 16..17 | render target class     |
 |     15 | source registers select |
-| 11..14 | ???                     |
+|     14 | force zero write        |
+| 11..13 | ???                     |
 |     10 | stencil write           |
 |   6..9 | ???                     |
 |   2..5 | render target index     |
