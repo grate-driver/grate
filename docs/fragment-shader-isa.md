@@ -137,7 +137,7 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 |      0 |    MAD   | Multiply-Add       | A * B + C * D          |
 |      1 |    MIN   | Minimum            | min(A * B, C * D)      |
 |      2 |    MAX   | Maximum            | max(A * B, C * D)      |
-|      3 |    CMP   | Compare and select | (A < 0) ? B : (C * D)  |
+|      3 |   CSEL   | Compare and select | (A < 0) ? B : (C * D)  |
 
 The results of the operations are truncated towards zero rather than rounding to the nearest number. MAD is non-fused: the multiplication result is truncated to FP20 before the addition.
 
