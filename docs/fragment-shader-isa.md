@@ -231,7 +231,7 @@ Patents:
 
 #### ALU result registers
 
-`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of packets in an ALU group (1..4).
+`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of batches in an ALU group (1..4).
 
 Reading `aluN` returns slot N's result from the preceding packet in the same group. The first packet reads the last packet's result.
 
