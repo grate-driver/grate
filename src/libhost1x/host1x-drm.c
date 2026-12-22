@@ -828,6 +828,7 @@ static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
 	memset(&args, 0, sizeof(args));
 	args.context = channel->context;
 	args.handle = bo->base.handle;
+	args.flags = DRM_TEGRA_CHANNEL_MAP_READ_WRITE;
 
 	err = ioctl(channel->drm->fd, DRM_IOCTL_TEGRA_CHANNEL_MAP, &args);
 	if (err < 0) {
