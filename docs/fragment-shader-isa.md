@@ -403,6 +403,20 @@ The sampled RGBA data is stored in the two registers as four fx10's.
 
 ## DW instruction word encoding
 
+|  Bits | Meaning |
+|------:|:--------|
+| 2..31 | ???     |
+|  0..1 | opcode  |
+
+| opcode | Mnemonic | Meaning                  |
+|-------:|:---------|:-------------------------|
+|      0 | NOP      | Do nothing               |
+|      1 | STORE    | render-target store      |
+|      2 | SPILLM   | spill multiple registers |
+|      3 | SPILL    | spill single register    |
+
+### STORE encoding
+
 Data write instruction controls write of values contained in the row registers R0-R1 / R2-R3 to the destination render target.
 
 |   Bits | Meaning                 |
@@ -415,14 +429,7 @@ Data write instruction controls write of values contained in the row registers R
 |     10 | stencil write           |
 |   6..9 | ???                     |
 |   2..5 | render target index     |
-|   0..1 | opcode                  |
-
-| opcode | Mnemonic | Meaning                  |
-|-------:|:---------|:-------------------------|
-|      0 | NOP      | Do nothing               |
-|      1 | STORE    | render-target store      |
-|      2 | SPILL    | spill single registers   |
-|      3 | SPILLM   | spill multiple registers |
+|   0..1 | 0x1 (opcode)            |
 
 | Class | Meaning |
 |------:|:--------|
@@ -431,6 +438,25 @@ Data write instruction controls write of values contained in the row registers R
 |     2 | Other   |
 |     3 | ???     |
 
+### SPILL encoding
+
+|  Bits | Meaning      |
+|------:|:-------------|
+| 2..31 | ???          |
+|  0..1 | 0x2 (opcode) |
+
+### SPILLM encoding
+
+|   Bits | Meaning            |
+|-------:|:-------------------|
+| 26..31 | ???                |
+|     25 | single-word spill  |
+|     24 | ???                |
+| 18..23 | spill offset       |
+|     17 | ???                |
+| 10..16 | half-register mask |
+|   2..9 | ???                |
+|   0..1 | 0x3 (opcode)       |
 
 #### Source registers select:
 
