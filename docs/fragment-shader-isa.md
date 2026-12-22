@@ -228,6 +228,7 @@ Patents:
 |     75 | polygon face            |
 |     76 | kill (discard) fragment |
 
+Register 75 contains the primitive winding in the low FX10 half.
 
 #### ALU result registers
 
