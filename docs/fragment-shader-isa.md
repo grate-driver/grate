@@ -79,7 +79,7 @@ The FP20 format is similar to [IEEE 754 FP32](https://en.wikipedia.org/wiki/Sing
 | 13..18 | Exponent    |
 |  0..12 | Significand |
 
-This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The format has no infinities, NaNs, or denormals.
+This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The exact value 2^-31 has the same encoding as zero; values slightly above it are representable. The format has no infinities, NaNs, or denormals.
 
 ### FX10
 
