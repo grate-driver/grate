@@ -59,8 +59,8 @@ struct drm_bo {
 	struct drm *drm;
 
 	struct {
-		uint32_t mapping_id;
-		uint32_t channel_ctx;
+		uint32_t mapping;
+		uint32_t context;
 	} mappings[2];
 };
 
@@ -666,13 +666,13 @@ static void drm_bo_free(struct host1x_bo *bo)
 		unsigned int i;
 
 		for (i = 0; i < 2; i++) {
-			if (drm_bo->mappings[i].mapping_id == 0)
+			if (drm_bo->mappings[i].mapping == 0)
 				break;
 
 			memset(&unmap_args, 0, sizeof(unmap_args));
 			unmap_args.context =
-				drm_bo->mappings[i].channel_ctx;
-			unmap_args.mapping = drm_bo->mappings[i].mapping_id;
+				drm_bo->mappings[i].context;
+			unmap_args.mapping = drm_bo->mappings[i].mapping;
 
 			ioctl(drm_bo->drm->fd, DRM_IOCTL_TEGRA_CHANNEL_UNMAP,
 			      &unmap_args);
@@ -803,7 +803,7 @@ static struct host1x_bo *drm_bo_import(struct host1x *host1x,
 }
 
 static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
-		      uint32_t *mapping_id)
+		      uint32_t *mapping)
 {
 	struct drm_tegra_channel_map args;
 	struct drm_bo *bo = to_drm_bo(host1x_bo);
@@ -813,12 +813,12 @@ static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
 		return 0;
 
 	for (i = 0; i < 2; i++) {
-		if (bo->mappings[i].channel_ctx == channel->context) {
-			*mapping_id = bo->mappings[i].mapping_id;
+		if (bo->mappings[i].context == channel->context) {
+			*mapping = bo->mappings[i].mapping;
 			return 0;
 		}
 
-		if (bo->mappings[i].mapping_id == 0)
+		if (bo->mappings[i].mapping == 0)
 			free_i = i;
 	}
 
@@ -837,10 +837,10 @@ static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
 		return -errno;
 	}
 
-	bo->mappings[free_i].channel_ctx = channel->context;
-	bo->mappings[free_i].mapping_id = args.mapping;
+	bo->mappings[free_i].context = channel->context;
+	bo->mappings[free_i].mapping = args.mapping;
 
-	*mapping_id = args.mapping;
+	*mapping = args.mapping;
 
 	return 0;
 }
