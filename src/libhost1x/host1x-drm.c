@@ -670,9 +670,9 @@ static void drm_bo_free(struct host1x_bo *bo)
 				break;
 
 			memset(&unmap_args, 0, sizeof(unmap_args));
-			unmap_args.channel_ctx =
+			unmap_args.context =
 				drm_bo->mappings[i].channel_ctx;
-			unmap_args.mapping_id = drm_bo->mappings[i].mapping_id;
+			unmap_args.mapping = drm_bo->mappings[i].mapping_id;
 
 			ioctl(drm_bo->drm->fd, DRM_IOCTL_TEGRA_CHANNEL_UNMAP,
 			      &unmap_args);
@@ -826,7 +826,7 @@ static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
 		return -EBUSY;
 
 	memset(&args, 0, sizeof(args));
-	args.channel_ctx = channel->context;
+	args.context = channel->context;
 	args.handle = bo->base.handle;
 
 	err = ioctl(channel->drm->fd, DRM_IOCTL_TEGRA_CHANNEL_MAP, &args);
@@ -837,9 +837,9 @@ static int drm_bo_map(struct host1x_bo *host1x_bo, struct drm_channel *channel,
 	}
 
 	bo->mappings[free_i].channel_ctx = channel->context;
-	bo->mappings[free_i].mapping_id = args.mapping_id;
+	bo->mappings[free_i].mapping_id = args.mapping;
 
-	*mapping_id = args.mapping_id;
+	*mapping_id = args.mapping;
 
 	return 0;
 }
@@ -917,7 +917,7 @@ static int drm_channel_open(struct drm *drm, uint32_t class, uint64_t *channel)
 		if (err < 0)
 			return -errno;
 
-		*channel = args.channel_ctx;
+		*channel = args.context;
 	} else {
 		struct drm_tegra_open_channel args;
 
@@ -946,9 +946,9 @@ static int drm_channel_submit2(struct host1x_client *client,
 	int err;
 
 	memset(&args, 0, sizeof(args));
-	args.channel_ctx = channel->context;
-	args.syncpt_incr.id = job->syncpt;
-	args.syncpt_incr.num_incrs = job->syncpt_incrs;
+	args.context = channel->context;
+	args.syncpt.id = job->syncpt;
+	args.syncpt.increments = job->syncpt_incrs;
 
 	cmds = calloc(job->num_pushbufs, sizeof(*bufs));
 	if (!cmds)
@@ -999,7 +999,7 @@ static int drm_channel_submit2(struct host1x_client *client,
 			struct host1x_pushbuf_reloc *r = &pushbuf->relocs[j];
 
 			err = drm_bo_map(r->target_bo, channel,
-					 &next_buf->mapping_id);
+					 &next_buf->mapping);
 			if (err < 0) {
 				free(bufs);
 				free(cmds);
@@ -1020,7 +1020,7 @@ static int drm_channel_submit2(struct host1x_client *client,
 			     errno);
 		err = -errno;
 	} else {
-		channel->fence = args.syncpt_incr.fence_value;
+		channel->fence = args.syncpt.value;
 		err = 0;
 	}
 
@@ -1251,7 +1251,7 @@ static void drm_channel_exit(struct drm_channel *channel)
 		struct drm_tegra_channel_close args;
 
 		memset(&args, 0, sizeof(args));
-		args.channel_ctx = channel->context;
+		args.context = channel->context;
 
 		err =  ioctl(channel->drm->fd, DRM_IOCTL_TEGRA_CHANNEL_CLOSE, &args);
 		if (err < 0)
