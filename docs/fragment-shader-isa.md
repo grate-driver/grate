@@ -357,7 +357,7 @@ Both interpolation weights (bar0 and bar1) must be set before the varying fetch.
 
 #### Fragment w component
 
-The w component is stored in the r4 and available to the first instruction of the scheduled MFU instructions sequence.
+The r4 register contains the perspective correct interpolated reciprocal clip-space w, scaled by 2^16. It is available to the first scheduled MFU instruction.
 
 #### Fragment z component
 
