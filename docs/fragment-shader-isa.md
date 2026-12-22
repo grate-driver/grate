@@ -177,7 +177,7 @@ Non-zero value written to the KILL register discards the fragment, zero keeps it
 
 #### Position registers:
 
-The returned fragment position X register value is accumulated by 8192.0, fragment position Y value is negative and accumulated by 8192.0 plus the render target height - 1.
+The position registers contain window coordinates with a fixed 8192.0 bias. This bias places the values in the exponent range needed by the ALU's FP normalization path. The origin is top-left.
 
     pos.x = 8192 + frag.x
     pos.y = 8192 + (target_height - 1) - frag.y
