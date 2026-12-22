@@ -385,6 +385,8 @@ If explicit LOD is enabled, the value from the LOD register overwrites the compu
 
 If both LOD bias and explicit LOD are enabled, LOD bias wins.
 
+The `sampler index`-field selects a bound sampler state. Texture dimensions, format and sampling parameters are properties of the associated state, not fields in the TEX instruction.
+
 #### Texture coordinates and LOD registers select:
 
 The texture coordinate components (S, T, R) and LOD are loaded from the row registers as fp20's.
