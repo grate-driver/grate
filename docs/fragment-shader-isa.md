@@ -488,6 +488,8 @@ Some of the render targets have an additional special purpose, like depth/stenci
 
 PSEQ stands for Program Sequencer. It fetches raw data from a selected render target, converts that data into FX10 [FP20(?)] format and loads it into registers.
 
+PSEQ fetches observe preceding DW stores to the selected render target, including stores from earlier batches and earlier draws in the same submission. A DW store issued after a fetch does not affect that fetch.
+
 |   Bits | Meaning                 |
 |-------:|:------------------------|
 | 24..31 | ???                     |
