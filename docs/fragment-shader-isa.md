@@ -23,25 +23,47 @@ The different units seems to be synchronized by separate timing streams.
 
 ## Program sequencer
 
-Allows to execute large fragment shaders in multiple passes. This feature not used in practice, BLOB driver gives up on large shaders.
+PSEQ controls recirculation of pixel over the fragment shader pipeline. This allows a shader to be split into multiple chunks, uploaded and executed sequentially. Row/global registers and pixel state survive across chunks.
 
-Controls recirculation of pixel over the fragment shader pipeline.
-
-Patent: https://www.google.com/patents/US8411096<br>
-Patent: https://www.google.com/patents/US8659601
+Patents:
+- https://www.google.com/patents/US8411096
+- https://www.google.com/patents/US8659601
 
 ## Instructions scheduling
 
 Patent: https://www.google.com/patents/US8856499
 
-Instructions schedule specifies the number of MFU instructions or ALU instruction packets (with an ALU packet encoding up to 4 scalar instructions, see below) executed by the respective stage, each from 0 to 3 per fragment pipeline instructions batch, with 0 being a NOP (see below).
+The instruction schedule specifies the number of MFU instructions or ALU instruction packets (with an ALU packet encoding up to 4 scalar instructions, see below) executed by the respective stage, with a count of 0 being a NOP (see below).
 
-| Bits | Meaning                           |
-|-----:|:----------------------------------|
-| 2..7 | Address                           |
-| 0..1 | Number of instructions to execute |
+There are two scheduling streams, one for ALU packets and one for MFU instructions. The ALU schedule has narrow and wide format; the wide format is used on GPU version 0x35. The MFU schedule uses the narrow format. The maximum count depends on the scheduling format (see encodings below).
 
-If the "number of instructions to execute" is 0, then the pipeline stage is NOP, however still takes 1 clock cycle. The "address" is the number of pushed instructions before the instruction to execute, so unit[Address] ... unit[Address + Number of instructions to execute] instructions (or instruction packets) will be executed, where unit stands for MFU or ALU.
+### Encoding
+
+#### SCHED (narrow)
+
+| Bits | Meaning |
+|-----:|:--------|
+| 2..7 | Address |
+| 0..1 | Count   |
+
+#### WIDE_SCHED (wide)
+
+|   Bits | Meaning |
+|-------:|:--------|
+| 29..31 | Unknown |
+| 23..28 | ???     |
+| 16..22 | Address |
+| 11..15 | ???     |
+|  8..10 | Count   |
+|   0..7 | ???     |
+
+### Fields
+
+`Count` is the number of entries to execute, where an entry is either an MFU instruction or an ALU instruction packet. If Count is 0, then the pipeline stage is NOP, however still takes 1 clock cycle.
+
+`Address` is the number of entries pushed before the first entry to execute, so unit[Address] ... unit[Address + Count - 1] will be executed, where unit stands for MFU or ALU. The driver schedules a single MFU instruction with a count of 1.
+
+The `Unknown` field is always set to `0x7` for WIDE_SCHED.
 
 ## Registers
 
@@ -57,7 +79,7 @@ The FP20 format is similar to [IEEE 754 FP32](https://en.wikipedia.org/wiki/Sing
 | 13..18 | Exponent    |
 |  0..12 | Significand |
 
-This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32.
+This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The format has no infinities, NaNs, or denormals.
 
 ### FX10
 
@@ -81,10 +103,16 @@ The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth 
 | 47..53 | destination register     |
 |     46 | write high subregister   |
 |     45 | write low subregister    |
-| 32..44 | operand rA               |
-| 19..31 | operand rB               |
-|  6..18 | operand rC               |
-|   0..5 | operand rD               |
+| 32..44 | operand A                |
+| 19..31 | operand B                |
+|  6..18 | operand C                |
+|   0..5 | operand D                |
+
+The modifiers are applied in this order:
+
+1. Scale
+2. Saturate
+3. Condition-code evaluation
 
 #### ALU buffer and pixel packet:
 
@@ -104,21 +132,23 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 
 #### Opcodes:
 
-| opcode | Mnemonic | Meaning            | pseudo-code                |
-|-------:|:--------:|:-------------------|:---------------------------|
-|      0 |    MAD   | Multiply-Add       | rA * rB + rC * rD          |
-|      1 |    MIN   | Minimum            | min(rA * rB, rC * rD)      |
-|      2 |    MAX   | Maximum            | max(rA * rB, rC * rD)      |
-|      3 |    CMP   | Compare and select | (rA < 0) ? rB : (rC * rD)  |
+| opcode | Mnemonic | Meaning            | pseudo-code            |
+|-------:|:--------:|:-------------------|:-----------------------|
+|      0 |    MAD   | Multiply-Add       | A * B + C * D          |
+|      1 |    MIN   | Minimum            | min(A * B, C * D)      |
+|      2 |    MAX   | Maximum            | max(A * B, C * D)      |
+|      3 |    CMP   | Compare and select | (A < 0) ? B : (C * D)  |
+
+The results of the operations are truncated towards zero rather than rounding to the nearest number. MAD is non-fused: the multiplication result is truncated to FP20 before the addition.
 
 #### Scale result:
 
-| Value |  Meaning |
-|------:|:---------|
-|   0   | No scale |
-|   1   |    x2    |
-|   2   |    x4    |
-|   3   |    / 2   |
+| Value | Factor |
+|------:|:-------|
+|     0 | 1      |
+|     1 | 2      |
+|     2 | 4      |
+|     3 | 0.5    |
 
 #### Condition code:
 
@@ -150,7 +180,7 @@ The returned fragment position X register value is accumulated by 8192.0, fragme
     pos.x = 8192 + frag.x
     pos.y = 8192 + (target_height - 1) - frag.y
 
-#### Operands (rA, rB, rC):
+#### Operands (A, B, C):
 
 |  Bits | Meaning               |
 |------:|:----------------------|
@@ -162,16 +192,18 @@ The returned fragment position X register value is accumulated by 8192.0, fragme
 |     1 | negate                |
 |     0 | scale by two          |
 
-#### Operand rD:
+#### Operand D:
 
-|   Bits | Meaning                      |
-|-------:|:-----------------------------|
-|      5 | rD selector (0 = rB, 1 = rC) |
-|      4 | sub-register selector        |
-|      3 | fixed10 minus one            |
-|      2 | enable rD (scale rC by rD)   |
-|      1 | absolute value               |
-|      0 | fixed10                      |
+|   Bits | Meaning                            |
+|-------:|:-----------------------------------|
+|      5 | register selector (0 = rB, 1 = rC) |
+|      4 | sub-register selector              |
+|      3 | fixed10 minus one                  |
+|      2 | enable                             |
+|      1 | absolute value                     |
+|      0 | fixed10                            |
+
+Operand D doesn't have a full register selector. Instead, it reuses the register selected for operand B or operand C. If D is disabled, the value 1.0 is used.
 
 #### Registers:
 
@@ -194,11 +226,22 @@ Patents:
 |     75 | polygon face            |
 |     76 | kill (discard) fragment |
 
+
+#### ALU result registers
+
+`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of packets in an ALU group (1..4).
+
+Reading `aluN` returns slot N's result from the preceding packet in the same group. The first packet reads the last packet's result.
+
+When a group contains only one packet, each slot can read the other slots' results, but not its own.
+
+Do not rely on row-register writes to pass values between ALU packets in the same batch.
+
 #### Result accumulation:
 
 Patent: https://www.google.com/patents/US8521800
 
-When the "recv" bit is set, operand rC is overridden with the accumulation value.
+When "recv" is set, a slot adds the preceding slot's result to its own result. Slot 0 receives from slot 3. When "send" is set, the slot also routes its result as shown below.
 
 |       | recv            | send             |
 |-------|-----------------|------------------|
@@ -207,14 +250,16 @@ When the "recv" bit is set, operand rC is overridden with the accumulation value
 | ALU2: | ALU2 += ALU1    | ALU0 += ALU2     |
 | ALU3: | ALU3 += ALU2    | ALU2 += ALU3     |
 
+Both paths are packet-local; no value is transferred across packet boundaries.
+
 #### Addition disable
 
 When bit "addition disable" is set, the Multiply-Add operation turns into two multiplies. The fx10 result of each multiply goes to the low/high subregisters of the destination register.
 
 | write high subregister | write low subregister | destination low | destination high |
 |:----------------------:|:---------------------:|:---------------:|:----------------:|
-|            1           |           0           |      rC\*rD     |       rA\*rB     |
-|            0           |           1           |      rA\*rB     |       rC\*rD     |
+|            1           |           0           |       C\*D      |        A\*B      |
+|            0           |           1           |       A\*B      |        C\*D      |
 
 ## MFU instruction word encoding
 
@@ -232,20 +277,24 @@ The MFU unit can fetch and interpolate 4 component vectors per instruction and/o
 |  7..13 | var1     |
 |   0..6 | var0     |
 
-| opcode | Mnemonic | Meaning                      | pseudo-code         |
-|-------:|:--------:|:-----------------------------|:--------------------|
-|      0 |    NOP   | No operation                 |                     |
-|      1 |    RCP   | Reciprocal                   | rD = 1.0 / rA       | 
-|      2 |    RSQ   | Reciprocal square root       | rD = 1.0 / sqrt(rA) |
-|      3 |    LG2   | Logarithm base 2             | rD = log2(rA)       |
-|      4 |    EX2   | Exponent base 2, second step | rD = pow(2.0, rA)   |
-|      5 |   SQRT   | Square root                  | rD = sqrt(rA)       |
-|      6 |    SIN   | Sine, second step            | rD = sin(rA)        |
-|      7 |    COS   | Cosine, second step          | rD = cos(rA)        |
-|      8 |    FRC   | Fractional value             | rD = rA - floor(rA) |
-|      9 |  PREEX2  | Exponent base 2, first step  | rD = pow(2.0, rA)   |
-|     10 |  PRESIN  | Sine, first step             | rD = sin(rA)        |
-|     11 |  PRECOS  | Cosine, first step           | rD = cos(rA)        |
+| opcode | Mnemonic | Meaning                      | pseudo-code   |
+|-------:|:--------:|:-----------------------------|:--------------|
+|      0 |    NOP   | No operation                 |               |
+|      1 |    RCP   | Reciprocal                   | 1.0 / x       |
+|      2 |    RSQ   | Reciprocal square root       | 1.0 / sqrt(x) |
+|      3 |    LG2   | Logarithm base 2             | log2(x)       |
+|      4 |    EX2   | Exponent base 2, second step | pow(2.0, x)   |
+|      5 |   SQRT   | Square root                  | sqrt(x)       |
+|      6 |    SIN   | Sine, second step            | sin(x)        |
+|      7 |    COS   | Cosine, second step          | cos(x)        |
+|      8 |    FRC   | Fractional value             | x - floor(x)  |
+|      9 |  PREEX2  | Exponent base 2, first step  | pow(2.0, x)   |
+|     10 |  PRESIN  | Sine, first step             | sin(x)        |
+|     11 |  PRECOS  | Cosine, first step           | cos(x)        |
+
+In the pseudo-code above, x is the value read from the register named in the register field, and the result is written back to the same register.
+
+PREEX2, PRESIN and PRECOS each perform only part of the operation. The final result is available only after the corresponding EX2, SIN or COS instruction has finished. The result of the PRE variants is undocumented.
 
 #### var0..3:
 
@@ -275,9 +324,8 @@ The varying id corresponds to the TRAM component: var0 is TRAM.x, var1 is TRAM.y
 
 | Value | Meaning            |
 |------:|:-------------------|
-|     0 | ???                |
-|     1 | barycentric weight |
-|  2..3 | ???                |
+|     0 | no write           |
+|  1..3 | barycentric weight |
 |     4 | row register 0     |
 |     5 | row register 1     |
 |     6 | row register 2     |
@@ -290,8 +338,7 @@ The SFU result is evaluated first and is available to use by MUL's via "SFU resu
 |  Value | Meaning                 |
 |-------:|:------------------------|
 |   0..3 | row register 0..3       |
-|   4..7 | ??? (global registers?) |
-|   8..9 | ???                     |
+|   4..9 | ???                     |
 |     10 | SFU result              |
 |     11 | barycentric coef 0      |
 |     12 | barycentric coef 1      |
@@ -304,37 +351,41 @@ The barycentric interpolation weights are the MUL's results written to the "bary
 
 	barycentric weight = barycentric coef * 1.0 / w
 
+Both interpolation weights (bar0 and bar1) must be set before the varying fetch.
+
 #### Fragment w component
 
 The w component is stored in the r4 and available to the first instruction of the scheduled MFU instructions sequence.
 
 #### Fragment z component
 
-The z component comes in some form via r3. The fetch operation of the r3 should be set to NOP with "saturation" being enabled for r3. After the r3 has been populated, the following expansion should be performed:
-
-	gl_FragCoord.z = 1/1000 + max(0.0, r3.low) * 1/4000 + max(0.0, r3.high) * 1/4
-
-There is also dependency on the linker: it should perform the "magic" write to the TRAM0.w with "VEC4 select = VEC4.z".
+The position export carries clip-space z and w in the z and w lanes of the linked row. Window-space depth is `(z / w) * depth_scale + depth_bias`, using the viewport's depth scale and bias.
 
 ## TEX instruction word encoding
 
-The TEX instruction takes the texture coordinates and LOD bias from the first row of the pixel packet (i.e. R0-R3 registers) and writes the sampled data to that first row as well. 
+The TEX instruction takes the texture coordinates and LOD value from the first row of the pixel packet (i.e. R0-R3 registers) and writes the sampled data to that first row as well.
 
 |   Bits | Meaning                               |
 |-------:|:--------------------------------------|
-| 13..31 | ???                                   |
-|     12 | enable bias                           |
+| 14..31 | ???                                   |
+|     13 | explicit LOD                          |
+|     12 | enable LOD bias                       |
 |     11 | ???                                   |
 |     10 | enable                                |
 |   6..9 | ???                                   |
 |      5 | sampled data destination regs select  |
-|      4 | texcoords / lod regs select           |
+|      4 | texcoords / LOD regs select           |
 |   0..3 | sampler index                         |
 
+If LOD bias is enabled, the value from the LOD register is added to the computed LOD.
+
+If explicit LOD is enabled, the value from the LOD register overwrites the computed LOD instead.
+
+If both LOD bias and explicit LOD are enabled, LOD bias wins.
 
 #### Texture coordinates and LOD registers select:
 
-The texture coordinate components (S, T, R) and level-of-detail bias are loaded from the row registers as fp20's.
+The texture coordinate components (S, T, R) and LOD are loaded from the row registers as fp20's.
 
 |  Value | Meaning (S, T, R, LOD order) |
 |-------:|:-----------------------------|
@@ -352,18 +403,60 @@ The sampled RGBA data is stored in the two registers as four fx10's.
 
 ## DW instruction word encoding
 
+|  Bits | Meaning |
+|------:|:--------|
+| 2..31 | ???     |
+|  0..1 | opcode  |
+
+| opcode | Mnemonic | Meaning                  |
+|-------:|:---------|:-------------------------|
+|      0 | NOP      | Do nothing               |
+|      1 | STORE    | render-target store      |
+|      2 | SPILLM   | spill multiple registers |
+|      3 | SPILL    | spill single register    |
+
+### STORE encoding
+
 Data write instruction controls write of values contained in the row registers R0-R1 / R2-R3 to the destination render target.
 
 |   Bits | Meaning                 |
 |-------:|:------------------------|
-| 16..31 | ???                     |
+| 18..31 | ???                     |
+| 16..17 | render target class     |
 |     15 | source registers select |
-| 11..14 | ???                     |
+|     14 | force zero write        |
+| 11..13 | ???                     |
 |     10 | stencil write           |
 |   6..9 | ???                     |
 |   2..5 | render target index     |
-|      1 | ???                     |
-|      0 | enable                  |
+|   0..1 | 0x1 (opcode)            |
+
+| Class | Meaning |
+|------:|:--------|
+|     0 | ???     |
+|     1 | Depth   |
+|     2 | Other   |
+|     3 | ???     |
+
+### SPILL encoding
+
+|  Bits | Meaning      |
+|------:|:-------------|
+| 2..31 | ???          |
+|  0..1 | 0x2 (opcode) |
+
+### SPILLM encoding
+
+|   Bits | Meaning            |
+|-------:|:-------------------|
+| 26..31 | ???                |
+|     25 | single-word spill  |
+|     24 | ???                |
+| 18..23 | spill offset       |
+|     17 | ???                |
+| 10..16 | half-register mask |
+|   2..9 | ???                |
+|   0..1 | 0x3 (opcode)       |
 
 #### Source registers select:
 
@@ -381,11 +474,11 @@ Some of the render targets have an additional special purpose, like depth/stenci
 | Render target | Usage             |
 |--------------:|:------------------|
 |             0 | Depth buffer      |
-|             1 | Color buffer      |
+|             1 | Color buffer 0    |
 |             2 | Stencil buffer    |
 |             3 | Coverage buffer ? |
 |             4 | Spill buffer      |
-|         5..12 | MRT n+1           |
+|         5..12 | Color buffer N+1  |
 
 ## PSEQ instruction word encoding
 
