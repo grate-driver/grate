@@ -89,7 +89,7 @@ This means we have a minumum value of -4.0, and a maximum value of ~3.996.
 
 ## ALU instruction word encoding
 
-The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth instruction can be traded for embedded constants). Each ALU instruction package seems to run pipelined, and each instruction in a package can use partial results from the previous instruction.
+The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth instruction can be traded for embedded constants). Ordinary row-register writes are not forwarded between scalar slots; the `recv` modifier replaces operand C with the preceding slot's result. Slot 0 receives from slot 3.
 
 |   Bits | Meaning                  |
 |-------:|:-------------------------|
@@ -243,7 +243,7 @@ Do not rely on row-register writes to pass values between ALU packets in the sam
 
 Patent: https://www.google.com/patents/US8521800
 
-When "recv" is set, a slot adds the preceding slot's result to its own result. Slot 0 receives from slot 3. When "send" is set, the slot also routes its result as shown below.
+When "recv" is set, operand C is replaced with the preceding slot's result. When "send" is set, the slot also routes its result as shown below.
 
 |       | recv            | send             |
 |-------|-----------------|------------------|
