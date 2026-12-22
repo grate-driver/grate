@@ -1399,6 +1399,8 @@ struct host1x *host1x_drm_open(struct host1x_options *options)
 	if (fd < 0) {
 		fd = open("/dev/dri/card0", O_RDWR);
 		if (fd < 0)
+			fd = open("/dev/dri/renderD128", O_RDWR);
+		if (fd < 0)
 			return NULL;
 	}
 
