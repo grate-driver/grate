@@ -111,7 +111,7 @@ The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth 
 The modifiers are applied in this order:
 
 1. Scale
-2. Saturate
+2. Saturate to 0.0..1.0 range
 3. Condition-code evaluation
 
 #### ALU buffer and pixel packet:
