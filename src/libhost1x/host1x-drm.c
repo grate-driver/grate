@@ -1028,7 +1028,7 @@ static int drm_channel_submit2(struct host1x_client *client,
 	free(bufs);
 	free(cmds);
 
-	return 0;
+	return err;
 }
 
 static int drm_channel_submit(struct host1x_client *client,
