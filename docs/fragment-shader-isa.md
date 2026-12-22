@@ -141,6 +141,8 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 
 The results of the operations are truncated towards zero rather than rounding to the nearest number. MAD is non-fused: the multiplication result is truncated to FP20 before the addition.
 
+Multiple writes to the same part of a destination register within one ALU packet produce undefined results.
+
 #### Scale result:
 
 | Value | Factor |
