@@ -435,6 +435,8 @@ Data write instruction controls write of values contained in the row registers R
 |   2..5 | render target index     |
 |   0..1 | 0x1 (opcode)            |
 
+The `render target index`-field selects a bound render-target state. The destination surface's format and layout are properties of that state, not fields in the DW instruction.
+
 | Class | Meaning |
 |------:|:--------|
 |     0 | ???     |
@@ -503,6 +505,8 @@ PSEQ fetches observe preceding DW stores to the selected render target, includin
 |      0 | ???                     |
 
 Note: bit 3 and bit 23 seems to usually be set together. It's not known which one is the actual enable-bit.
+
+The `render target select`-field selects a bound render-target state. The source surface's format and layout are properties of that state, not fields in the PSEQ instruction.
 
 #### Destination registers select:
 
