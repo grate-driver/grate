@@ -79,7 +79,7 @@ The FP20 format is similar to [IEEE 754 FP32](https://en.wikipedia.org/wiki/Sing
 | 13..18 | Exponent    |
 |  0..12 | Significand |
 
-This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The format has no infinities, NaNs, or denormals.
+This means that there's a 14 bit significand, with 13 bits explicitly stored. A 6 bit exponent gives an exponent bias of 31, with a minimum exponent value of -31, and a maximum exponent value of 32. The exact value 2^-31 has the same encoding as zero; values slightly above it are representable. The format has no infinities, NaNs, or denormals.
 
 ### FX10
 
@@ -89,7 +89,7 @@ This means we have a minumum value of -4.0, and a maximum value of ~3.996.
 
 ## ALU instruction word encoding
 
-The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth instruction can be traded for embedded constants). Each ALU instruction package seems to run pipelined, and each instruction in a package can use partial results from the previous instruction.
+The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth instruction can be traded for embedded constants). Ordinary row-register writes are not forwarded between scalar slots; the `recv` modifier replaces operand C with the preceding slot's result. Slot 0 receives from slot 3.
 
 |   Bits | Meaning                  |
 |-------:|:-------------------------|
@@ -111,7 +111,7 @@ The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth 
 The modifiers are applied in this order:
 
 1. Scale
-2. Saturate
+2. Saturate to 0.0..1.0 range
 3. Condition-code evaluation
 
 #### ALU buffer and pixel packet:
@@ -137,9 +137,11 @@ Unlike a regular ALU instruction, the ALU3 instruction words, constituting immed
 |      0 |    MAD   | Multiply-Add       | A * B + C * D          |
 |      1 |    MIN   | Minimum            | min(A * B, C * D)      |
 |      2 |    MAX   | Maximum            | max(A * B, C * D)      |
-|      3 |    CMP   | Compare and select | (A < 0) ? B : (C * D)  |
+|      3 |   CSEL   | Compare and select | (A < 0) ? B : (C * D)  |
 
 The results of the operations are truncated towards zero rather than rounding to the nearest number. MAD is non-fused: the multiplication result is truncated to FP20 before the addition.
+
+Multiple writes to the same part of a destination register within one ALU packet produce undefined results.
 
 #### Scale result:
 
@@ -169,13 +171,15 @@ The condition register comprises two fixed10 values, 0.0 or 1.0. In order to wri
 
 Looks like ALU can address up to 2 source CR's in one ALU[0-3] sub-instruction.
 
+Condition-register writes are not visible to subsequent instructions in the same execution batch.
+
 #### Kill register:
 
 Non-zero value written to the KILL register discards the fragment, zero keeps it alive and doesn't resurrect the killed fragment. Destination register write mask (low/high halves) is ignored.
 
 #### Position registers:
 
-The returned fragment position X register value is accumulated by 8192.0, fragment position Y value is negative and accumulated by 8192.0 plus the render target height - 1.
+The position registers contain window coordinates with a fixed 8192.0 bias. This bias places the values in the exponent range needed by the ALU's FP normalization path. The origin is top-left.
 
     pos.x = 8192 + frag.x
     pos.y = 8192 + (target_height - 1) - frag.y
@@ -222,14 +226,15 @@ Patents:
 | 64..71 | condition registers     |
 |     72 | fragment x-position     |
 |     73 | fragment y-position     |
-|     74 | primitive coverage      |
+|     74 | primitive coverage (?)  |
 |     75 | polygon face            |
 |     76 | kill (discard) fragment |
 
+Register 75 contains the primitive winding in the low FX10 half.
 
 #### ALU result registers
 
-`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of packets in an ALU group (1..4).
+`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of batches in an ALU group (1..4).
 
 Reading `aluN` returns slot N's result from the preceding packet in the same group. The first packet reads the last packet's result.
 
@@ -241,7 +246,7 @@ Do not rely on row-register writes to pass values between ALU packets in the sam
 
 Patent: https://www.google.com/patents/US8521800
 
-When "recv" is set, a slot adds the preceding slot's result to its own result. Slot 0 receives from slot 3. When "send" is set, the slot also routes its result as shown below.
+When "recv" is set, operand C is replaced with the preceding slot's result. When "send" is set, the slot also routes its result as shown below.
 
 |       | recv            | send             |
 |-------|-----------------|------------------|
@@ -355,7 +360,7 @@ Both interpolation weights (bar0 and bar1) must be set before the varying fetch.
 
 #### Fragment w component
 
-The w component is stored in the r4 and available to the first instruction of the scheduled MFU instructions sequence.
+The r4 register contains the perspective correct interpolated reciprocal clip-space w, scaled by 2^16. It is available to the first scheduled MFU instruction.
 
 #### Fragment z component
 
@@ -382,6 +387,8 @@ If LOD bias is enabled, the value from the LOD register is added to the computed
 If explicit LOD is enabled, the value from the LOD register overwrites the computed LOD instead.
 
 If both LOD bias and explicit LOD are enabled, LOD bias wins.
+
+The `sampler index`-field selects a bound sampler state. Texture dimensions, format and sampling parameters are properties of the associated state, not fields in the TEX instruction.
 
 #### Texture coordinates and LOD registers select:
 
@@ -430,6 +437,8 @@ Data write instruction controls write of values contained in the row registers R
 |   6..9 | ???                     |
 |   2..5 | render target index     |
 |   0..1 | 0x1 (opcode)            |
+
+The `render target index`-field selects a bound render-target state. The destination surface's format and layout are properties of that state, not fields in the DW instruction.
 
 | Class | Meaning |
 |------:|:--------|
@@ -484,12 +493,14 @@ Some of the render targets have an additional special purpose, like depth/stenci
 
 PSEQ stands for Program Sequencer. It fetches raw data from a selected render target, converts that data into FX10 [FP20(?)] format and loads it into registers.
 
+PSEQ fetches observe preceding DW stores to the selected render target, including stores from earlier batches and earlier draws in the same submission. A DW store issued after a fetch does not affect that fetch.
+
 |   Bits | Meaning                 |
 |-------:|:------------------------|
 | 24..31 | ???                     |
 |     23 | enable (?)              |
 | 20..22 | ???                     |
-| 16..19 | render target select    |
+| 16..19 | render target index     |
 |  4..15 | ???                     |
 |      3 | enable (?)              |
 |      2 | ???                     |
@@ -497,6 +508,8 @@ PSEQ stands for Program Sequencer. It fetches raw data from a selected render ta
 |      0 | ???                     |
 
 Note: bit 3 and bit 23 seems to usually be set together. It's not known which one is the actual enable-bit.
+
+The `render target index`-field selects a bound render-target state. The source surface's format and layout are properties of that state, not fields in the PSEQ instruction.
 
 #### Destination registers select:
 
