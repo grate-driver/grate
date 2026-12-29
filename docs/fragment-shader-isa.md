@@ -37,6 +37,17 @@ The instruction schedule specifies the number of MFU instructions or ALU instruc
 
 There are two scheduling streams, one for ALU packets and one for MFU instructions. The ALU schedule has narrow and wide format; the wide format is used on GPU version 0x35. The MFU schedule uses the narrow format. The maximum count depends on the scheduling format (see encodings below).
 
+`alu_buffer_size` specifies the number of batches in an ALU group. The parameter determines the number of row-registers available to each thread and affects how many threads can be scheduled concurrently.
+
+| ALU buffer size | Available row-registers |
+|----------------:|:------------------------|
+|               1 | R0 ... R3               |
+|               2 | R0 ... R7               |
+|               3 | R0 ... R11              |
+|               4 | R0 ... R15              |
+
+The schedule must contain a whole number of ALU buffer groups. If the final group is incomplete, it needs to be padded with empty batches to complete the group.
+
 ### Encoding
 
 #### SCHED (narrow)
@@ -234,7 +245,7 @@ Register 75 contains the primitive winding in the low FX10 half.
 
 #### ALU result registers
 
-`alu0..alu3` are pipeline latches. `alu_buffer_size` sets the number of batches in an ALU group (1..4).
+`alu0..alu3` are pipeline latches.
 
 Reading `aluN` returns slot N's result from the preceding packet in the same group. The first packet reads the last packet's result.
 
