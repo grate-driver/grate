@@ -46,7 +46,7 @@ There are two scheduling streams, one for ALU packets and one for MFU instructio
 | 2..7 | Address |
 | 0..1 | Count   |
 
-#### WIDE_SCHED (wide)
+#### WIDE\_SCHED (wide)
 
 |   Bits | Meaning |
 |-------:|:--------|
@@ -63,7 +63,7 @@ There are two scheduling streams, one for ALU packets and one for MFU instructio
 
 `Address` is the number of entries pushed before the first entry to execute, so unit[Address] ... unit[Address + Count - 1] will be executed, where unit stands for MFU or ALU. The driver schedules a single MFU instruction with a count of 1.
 
-The `Unknown` field is always set to `0x7` for WIDE_SCHED.
+The `Unknown` field is always set to `0x7` for WIDE\_SCHED.
 
 ## Registers
 
