@@ -119,7 +119,7 @@ The ALU instructions comes in packets of 3 or 4 scalar instructions (the fourth 
 |  6..18 | operand C                |
 |   0..5 | operand D                |
 
-The modifiers are applied in this order:
+The destination modifiers are applied in this order:
 
 1. Scale
 2. Saturate to 0.0..1.0 range
@@ -207,6 +207,13 @@ The position registers contain window coordinates with a fixed 8192.0 bias. This
 |     1 | negate                |
 |     0 | scale by two          |
 
+The source modifiers are applied in this order:
+
+1. Scale by two
+2. Fixed10 minus one
+3. Absolute value
+4. Negate
+
 #### Operand D:
 
 |   Bits | Meaning                            |
@@ -219,6 +226,8 @@ The position registers contain window coordinates with a fixed 8192.0 bias. This
 |      0 | fixed10                            |
 
 Operand D doesn't have a full register selector. Instead, it reuses the register selected for operand B or operand C. If D is disabled, the value 1.0 is used.
+
+The source modifiers are applied in the same order as for A, B and C, except there's no negate or scale by two.
 
 #### Registers:
 
