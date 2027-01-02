@@ -290,17 +290,26 @@ When bit "addition disable" is set, the Multiply-Add operation turns into two mu
 
 The MFU unit can fetch and interpolate 4 component vectors per instruction and/or evaluate scalar special functions. Based on [this design](http://pctuning.tyden.cz/ilustrace3/soucek/g80/paper-164.pdf).
 
-|   Bits | Meaning  |
-|-------:|:---------|
-| 58..63 | register |
-| 54..57 | opcode   |
-| 43..53 | mul1     |
-| 32..42 | mul0     |
-| 28..31 | ???      |
-| 21..27 | var3     |
-| 14..20 | var2     |
-|  7..13 | var1     |
-|   0..6 | var0     |
+|   Bits | Meaning   |
+|-------:|:----------|
+| 61..63 | ???       |
+| 58..60 | selector  |
+| 54..57 | opcode    |
+| 43..53 | mul1      |
+| 32..42 | mul0      |
+| 28..31 | ???       |
+| 21..27 | var3      |
+| 14..20 | var2      |
+|  7..13 | var1      |
+|   0..6 | var0      |
+
+| selector | SFU input               | SFU output        |
+|---------:|:------------------------|:------------------|
+|     0..3 | row register 0..3       | row register 0..3 |
+|        4 | perspective denominator | none              |
+|     5..7 | ???                     | none              |
+
+The SFU result is also available to the MFU multipliers through their `SFU result` source, independently of the `SFU output` setting above.
 
 | opcode | Mnemonic | Meaning                      | pseudo-code   |
 |-------:|:--------:|:-----------------------------|:--------------|
@@ -317,9 +326,11 @@ The MFU unit can fetch and interpolate 4 component vectors per instruction and/o
 |     10 |  PRESIN  | Sine, first step             | sin(x)        |
 |     11 |  PRECOS  | Cosine, first step           | cos(x)        |
 
-In the pseudo-code above, x is the value read from the register named in the register field, and the result is written back to the same register.
+In the pseudo-code above, x is the value read from the input named in the `selector` field, and the result is written according to the selector (see above).
 
 PREEX2, PRESIN and PRECOS each perform only part of the operation. The final result is available only after the corresponding EX2, SIN or COS instruction has finished. The result of the PRE variants is undocumented.
+
+`perspective denominator` is 2^16 / W, where W is the interpolated clip-space W coordinate.
 
 #### var0..3:
 
@@ -351,10 +362,7 @@ The varying id corresponds to the TRAM component: var0 is TRAM.x, var1 is TRAM.y
 |------:|:-------------------|
 |     0 | no write           |
 |  1..3 | barycentric weight |
-|     4 | row register 0     |
-|     5 | row register 1     |
-|     6 | row register 2     |
-|     7 | row register 3     |
+|  4..7 | row register 0..3  |
 
 ##### mul0..1 source registers:
 
@@ -372,19 +380,17 @@ The SFU result is evaluated first and is available to use by MUL's via "SFU resu
 
 #### Interpolation
 
-The barycentric interpolation weights are the MUL's results written to the "barycentric weight" destination register. The weight w0 (related to the first triangle vertex - the "barycentric coef 0" source register) is hardwired to the result of the mul0, the second vertex w1 ("barycentric coef 1" source register) to the mul1. Again, only destination "barycentric weight" registers are hardwired, "barycentric coef" sources are not. The third vertex weight is derived from the w0 and w1 as "1.0 - w0 - w1". The SFU operation should be set to "rcp r4".
+The barycentric interpolation weights are the MUL's results written to the "barycentric weight" destination register. The weight w0 (related to the first triangle vertex - the "barycentric coef 0" source register) is hardwired to the result of the mul0, the second vertex w1 ("barycentric coef 1" source register) to the mul1. Again, only destination "barycentric weight" registers are hardwired, "barycentric coef" sources are not. The third vertex weight is derived from the w0 and w1 as "1.0 - w0 - w1". The SFU operation should be `RCP`, with `selector` set to `perspective denominator`.
 
-	barycentric weight = barycentric coef * 1.0 / w
+	barycentric weight = barycentric coef * rcp(perspective denominator)
 
 Both interpolation weights (bar0 and bar1) must be set before the varying fetch.
 
-#### Fragment w component
+#### Fragment Z and W components
 
-The r4 register contains the perspective correct interpolated reciprocal clip-space w, scaled by 2^16. It is available to the first scheduled MFU instruction.
+The position export carries clip-space Z and W in the Z and W lanes of the linked row.
 
-#### Fragment z component
-
-The position export carries clip-space z and w in the z and w lanes of the linked row. Window-space depth is `(z / w) * depth_scale + depth_bias`, using the viewport's depth scale and bias.
+Perspective-correct interpolation of Z and W, followed by division of the Z by W produces linearly interpolated NDC depth. The final window-space depth can thus be produced by calculating `(Z / W) * depth_scale + depth_bias`, using the viewport's depth scale and bias.
 
 ## TEX instruction word encoding
 
