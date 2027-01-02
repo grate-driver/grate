@@ -989,7 +989,7 @@ static void fragment_shader_disassemble(uint32_t *words, size_t length, unsigned
 
 		for (j = 0; j < mfu_count; ++j) {
 			printf("MFU :%03d", i + 1);
-			fragment_mfu_disasm(gr3d_ctx.mfu + mfu_offset + (j * 2), flags);
+			fragment_mfu_disasm(gr3d_ctx.mfu + (mfu_offset + j) * 2, flags);
 		}
 
 		printf("TEX :%03d", i + 1);
